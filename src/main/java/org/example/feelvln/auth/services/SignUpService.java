@@ -1,0 +1,43 @@
+package org.example.feelvln.auth.services;
+
+import org.example.feelvln.auth.api.request.SignUpRequest;
+import org.example.feelvln.auth.api.response.SignUpResponse;
+import org.example.feelvln.auth.domain.User;
+import org.example.feelvln.auth.repository.AuthDAO;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+@Service
+public class SignUpService {
+    private static final int SUCCESS = 1;
+    private final AuthDAO authDAO;
+    private final PasswordEncoder passwordEncoder;
+
+    public SignUpService(AuthDAO authDAO, PasswordEncoder passwordEncoder) {
+        this.authDAO = authDAO;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+public SignUpResponse signUp(SignUpRequest signUpRequest) {
+    User existing = authDAO.findByEmail(signUpRequest.email());
+    if (existing != null) {
+        throw new RuntimeException("User with this email already exists");
+    }
+    String password = passwordEncoder.encode(signUpRequest.password());
+    User user = new User(
+            signUpRequest.email(),
+            password,
+            signUpRequest.firstName(),
+            signUpRequest.lastName(),
+            false
+    );
+    int result = authDAO.signUp(user);
+    if (result != SUCCESS) {
+        throw new RuntimeException("Sign up failed");
+    }
+    return new SignUpResponse("Sign up successful! Please verify your email.");
+
+}
+
+
+}
