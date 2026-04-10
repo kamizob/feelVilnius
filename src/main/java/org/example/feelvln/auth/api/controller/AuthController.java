@@ -1,10 +1,13 @@
 package org.example.feelvln.auth.api.controller;
 
+import jakarta.validation.Valid;
+import org.example.feelvln.auth.api.request.LogInRequest;
 import org.example.feelvln.auth.api.request.SignUpRequest;
+import org.example.feelvln.auth.api.response.LogInResponse;
 import org.example.feelvln.auth.api.response.SignUpResponse;
+import org.example.feelvln.auth.services.LogInService;
 import org.example.feelvln.auth.services.SignUpService;
 import org.example.feelvln.auth.services.VerificationService;
-import org.example.feelvln.auth.services.VerificationTokenService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,14 +23,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final SignUpService signUpService;
     private final VerificationService verificationService;
+    private final LogInService logInService;
 
-    public AuthController(SignUpService signUpService, VerificationService verificationService) {
+    public AuthController(SignUpService signUpService, VerificationService verificationService,
+                          LogInService logInService) {
         this.signUpService = signUpService;
         this.verificationService = verificationService;
+        this.logInService = logInService;
     }
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public SignUpResponse signUp(@RequestBody SignUpRequest signUpRequest) {
+    public SignUpResponse signUp(@Valid @RequestBody SignUpRequest signUpRequest) {
         return signUpService.signUp(signUpRequest);
     }
     @GetMapping("/verify")
@@ -44,6 +50,10 @@ public class AuthController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body("Invalid or expired token");
         }
+    }
+    @PostMapping("/login")
+    public LogInResponse login(@Valid @RequestBody LogInRequest request) {
+        return logInService.login(request);
     }
 }
 
