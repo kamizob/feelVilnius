@@ -12,10 +12,16 @@ public class SignUpService {
     private static final int SUCCESS = 1;
     private final AuthDAO authDAO;
     private final PasswordEncoder passwordEncoder;
+    private final VerificationTokenService verificationTokenService;
+    private final EmailService emailService;
 
-    public SignUpService(AuthDAO authDAO, PasswordEncoder passwordEncoder) {
+    public SignUpService(AuthDAO authDAO, PasswordEncoder passwordEncoder,
+                         VerificationTokenService verificationTokenService,
+                         EmailService emailService) {
         this.authDAO = authDAO;
         this.passwordEncoder = passwordEncoder;
+        this.verificationTokenService = verificationTokenService;
+        this.emailService = emailService;
     }
 
 public SignUpResponse signUp(SignUpRequest signUpRequest) {
@@ -35,6 +41,9 @@ public SignUpResponse signUp(SignUpRequest signUpRequest) {
     if (result != SUCCESS) {
         throw new RuntimeException("Sign up failed");
     }
+    String token = verificationTokenService.generateVerificationToken(user.email());
+
+    emailService.sendVerificationEmail(user.email(), token);
     return new SignUpResponse("Sign up successful! Please verify your email.");
 
 }
