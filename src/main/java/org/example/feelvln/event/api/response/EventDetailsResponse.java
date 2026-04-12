@@ -6,6 +6,7 @@ public record EventDetailsResponse(
         Integer id,
         String name,
         String description,
+        String address,
         String district,
         Integer emotionId,
         String emotionName,
@@ -16,6 +17,7 @@ public record EventDetailsResponse(
         String duration,
         String environment,
         Boolean isPaid,
-        String imageUrl
+        String imageUrl,
+        Boolean userRating
 ) {
 }

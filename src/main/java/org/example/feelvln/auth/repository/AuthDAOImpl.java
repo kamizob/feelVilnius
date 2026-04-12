@@ -1,6 +1,7 @@
 package org.example.feelvln.auth.repository;
 
 import org.example.feelvln.auth.domain.User;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -45,5 +46,15 @@ public class AuthDAOImpl implements AuthDAO {
         String sql = "UPDATE app_user SET is_verified = true WHERE email = :email";
         MapSqlParameterSource params = new MapSqlParameterSource("email", email);
         return namedParameterJdbcTemplate.update(sql, params);
+    }
+
+    @Override
+    public Integer findUserIdByEmail(String email) {
+        String sql = "SELECT id FROM app_user WHERE email = :email";
+        try {
+            return namedParameterJdbcTemplate.queryForObject(sql, new MapSqlParameterSource("email", email), Integer.class);
+        } catch (EmptyResultDataAccessException ex) {
+            return null;
+        }
     }
 }

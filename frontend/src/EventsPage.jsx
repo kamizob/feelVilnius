@@ -63,6 +63,13 @@ export default function EventsPage() {
   const [hoveredEmotionCategory, setHoveredEmotionCategory] = useState(EMOTION_CATEGORIES[0].key);
   const [previewCount, setPreviewCount] = useState(0);
   const [previewCountLoading, setPreviewCountLoading] = useState(false);
+  const [selectedEventDetails, setSelectedEventDetails] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
+  const [ratingLoading, setRatingLoading] = useState(false);
+  const [ratingFeedback, setRatingFeedback] = useState("");
+  const [authPromptVisible, setAuthPromptVisible] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem("authToken"));
 
   useEffect(() => {
     fetchFilterOptions();
@@ -71,6 +78,24 @@ export default function EventsPage() {
   useEffect(() => {
     fetchEvents(currentPage);
   }, [currentPage, appliedFilters]);
+
+  useEffect(() => {
+    const handleAuthStateChange = () => {
+      const hasToken = !!localStorage.getItem("authToken");
+      setIsAuthenticated(hasToken);
+      // Re-fetch events to refresh favorite states
+      fetchEvents(1);
+      setCurrentPage(1);
+    };
+
+    window.addEventListener("auth-state-changed", handleAuthStateChange);
+    // Also listen for storage changes (for multi-tab scenarios)
+    window.addEventListener("storage", handleAuthStateChange);
+    return () => {
+      window.removeEventListener("auth-state-changed", handleAuthStateChange);
+      window.removeEventListener("storage", handleAuthStateChange);
+    };
+  }, []);
 
   useEffect(() => {
     if (!filterModalOpen) {
@@ -98,6 +123,13 @@ export default function EventsPage() {
     } catch {
       setFilterOptions({ emotions: [], districts: [] });
     }
+  };
+
+  const getAuthToken = () => localStorage.getItem("authToken") || "";
+
+  const getAuthHeaders = () => {
+    const token = getAuthToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
   const buildFilterPayload = (filters) => {
@@ -142,7 +174,7 @@ export default function EventsPage() {
     try {
       const response = await fetch(`${API_BASE}/count`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify(buildFilterPayload(filters))
       });
 
@@ -165,7 +197,7 @@ export default function EventsPage() {
     try {
       const response = await fetch(`${API_BASE}/search`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify(buildSearchPayload(appliedFilters, page)),
       });
       if (!response.ok) {
@@ -178,6 +210,70 @@ export default function EventsPage() {
       setError(err.message || "Klaida kraunant veiklas");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openEventDetails = async (eventId) => {
+    setDetailsLoading(true);
+    setDetailsError("");
+    setRatingFeedback("");
+    const currentEvent = events.find((event) => event.id === eventId);
+    setSelectedEventDetails(currentEvent ? { ...currentEvent } : null);
+
+    try {
+      const response = await fetch(`${API_BASE}/${eventId}`, {
+        headers: { ...getAuthHeaders() }
+      });
+      if (!response.ok) {
+        throw new Error("Nepavyko gauti veiklos detaliu");
+      }
+      const data = await response.json();
+      setSelectedEventDetails((prev) => ({
+        ...data,
+        isFavorite: prev?.isFavorite ?? false
+      }));
+    } catch (err) {
+      setDetailsError(err.message || "Ivyko klaida");
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
+
+  const closeEventDetails = () => {
+    setSelectedEventDetails(null);
+    setDetailsError("");
+    setRatingFeedback("");
+    setRatingLoading(false);
+  };
+
+  const submitRating = async (isPositive) => {
+    if (!selectedEventDetails) {
+      return;
+    }
+
+    setRatingLoading(true);
+    setRatingFeedback("");
+    try {
+      const response = await fetch(`${API_BASE}/${selectedEventDetails.id}/rating`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        body: JSON.stringify({ isPositive })
+      });
+
+      if (!response.ok) {
+        throw new Error("Nepavyko issaugoti ivertinimo");
+      }
+
+      const data = await response.json();
+      setSelectedEventDetails((prev) => ({
+        ...prev,
+        userRating: data.isPositive
+      }));
+      setRatingFeedback(data.message || "Aciu uz ivertinima");
+    } catch (err) {
+      setRatingFeedback(err.message || "Ivyko klaida vertinant");
+    } finally {
+      setRatingLoading(false);
     }
   };
 
@@ -203,6 +299,49 @@ export default function EventsPage() {
         emotionIds: [...prev.emotionIds, emotionId]
       };
     });
+  };
+
+  const openAuthPrompt = () => {
+    setAuthPromptVisible(true);
+  };
+
+  const triggerAuthModal = (type) => {
+    window.dispatchEvent(new CustomEvent("events-auth-action", { detail: type }));
+    setAuthPromptVisible(false);
+  };
+
+  const toggleFavorite = async (eventId) => {
+    const token = getAuthToken();
+    if (!token) {
+      openAuthPrompt();
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE}/${eventId}/favorite`, {
+        method: "POST",
+        headers: { ...getAuthHeaders() }
+      });
+
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          openAuthPrompt();
+          return;
+        }
+        throw new Error();
+      }
+
+      const data = await response.json();
+      setEvents((prev) => prev.map((event) =>
+        event.id === eventId ? { ...event, isFavorite: data.isFavorite } : event
+      ));
+
+      if (selectedEventDetails?.id === eventId) {
+        setSelectedEventDetails((prev) => prev ? { ...prev, isFavorite: data.isFavorite } : prev);
+      }
+    } catch {
+      openAuthPrompt();
+    }
   };
 
   const normalizeEmotionName = (name) =>
@@ -255,6 +394,43 @@ export default function EventsPage() {
     fetchPreviewCount(emptyFilters);
   };
 
+  const removeAppliedFilter = (tag) => {
+    setAppliedFilters((prev) => {
+      const next = { ...prev, emotionIds: [...prev.emotionIds] };
+
+      if (tag.type === "emotion") {
+        next.emotionIds = next.emotionIds.filter((id) => id !== tag.value);
+      }
+      if (tag.type === "district") {
+        next.district = "";
+      }
+      if (tag.type === "startFrom") {
+        next.startFrom = "";
+      }
+      if (tag.type === "duration") {
+        next.duration = "";
+      }
+      if (tag.type === "environment") {
+        next.environment = "";
+      }
+      if (tag.type === "peopleCount") {
+        next.peopleCount = "";
+      }
+      if (tag.type === "ageLimit") {
+        next.ageLimit = "";
+      }
+      if (tag.type === "price") {
+        next.price = "";
+      }
+
+      setPendingFilters({ ...next, emotionIds: [...next.emotionIds] });
+      fetchPreviewCount(next);
+      return next;
+    });
+
+    setCurrentPage(1);
+  };
+
   const activeFilterCount = [
     appliedFilters.emotionIds.length > 0,
     Boolean(appliedFilters.district),
@@ -283,13 +459,38 @@ export default function EventsPage() {
     return dateTimeValue.replace("T", " ");
   };
 
+  const getPriceLabel = (isPaid) => {
+    if (isPaid === true) {
+      return "mokama";
+    }
+    if (isPaid === false) {
+      return "nemokama";
+    }
+    return "Nenurodyta";
+  };
+
+  const getImageSrc = (imageUrl) => {
+    if (!imageUrl) {
+      return "";
+    }
+    if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
+      return imageUrl;
+    }
+    return `${API_BASE}/image/${encodeURIComponent(imageUrl)}`;
+  };
+
   const appliedFilterTags = (() => {
     const tags = [];
 
     if (appliedFilters.emotionIds.length > 0) {
       const selectedEmotions = filterOptions.emotions
         .filter((emotion) => appliedFilters.emotionIds.includes(emotion.id))
-        .map((emotion) => `${emotion.name} ${emotion.emoji}`);
+        .map((emotion) => ({
+          key: `emotion-${emotion.id}`,
+          label: `${emotion.name} ${emotion.emoji}`,
+          type: "emotion",
+          value: emotion.id
+        }));
 
       if (selectedEmotions.length > 0) {
         tags.push(...selectedEmotions);
@@ -297,25 +498,25 @@ export default function EventsPage() {
     }
 
     if (appliedFilters.district) {
-      tags.push(appliedFilters.district);
+      tags.push({ key: "district", label: appliedFilters.district, type: "district", value: null });
     }
     if (appliedFilters.startFrom) {
-      tags.push(formatFilterDateTime(appliedFilters.startFrom));
+      tags.push({ key: "startFrom", label: formatFilterDateTime(appliedFilters.startFrom), type: "startFrom", value: null });
     }
     if (appliedFilters.duration) {
-      tags.push(`${appliedFilters.duration} val`);
+      tags.push({ key: "duration", label: `${appliedFilters.duration} val`, type: "duration", value: null });
     }
     if (appliedFilters.environment) {
-      tags.push(appliedFilters.environment);
+      tags.push({ key: "environment", label: appliedFilters.environment, type: "environment", value: null });
     }
     if (appliedFilters.peopleCount) {
-      tags.push(appliedFilters.peopleCount);
+      tags.push({ key: "peopleCount", label: appliedFilters.peopleCount, type: "peopleCount", value: null });
     }
     if (appliedFilters.ageLimit) {
-      tags.push(appliedFilters.ageLimit);
+      tags.push({ key: "ageLimit", label: appliedFilters.ageLimit, type: "ageLimit", value: null });
     }
     if (appliedFilters.price) {
-      tags.push(appliedFilters.price === "free" ? "nemokama" : "mokama");
+      tags.push({ key: "price", label: appliedFilters.price === "free" ? "nemokama" : "mokama", type: "price", value: null });
     }
 
     return tags;
@@ -332,11 +533,44 @@ export default function EventsPage() {
 
       {activeFilterCount > 0 && (
         <div className="applied-filters-bar">
-          <p className="applied-filters-title">Pasirinkti filtrai:</p>
+          <div className="applied-filters-head">
+            <p className="applied-filters-title">Pasirinkti filtrai:</p>
+            <button type="button" className="applied-filters-clear" onClick={clearAllFilters}>
+              Išvalyti filtrus
+            </button>
+          </div>
           <div className="applied-filters-tags">
             {appliedFilterTags.map((tag) => (
-              <span key={tag} className="applied-filter-tag">{tag}</span>
+              <span key={tag.key} className="applied-filter-tag">
+                <span>{tag.label}</span>
+                <button
+                  type="button"
+                  className="applied-filter-remove"
+                  onClick={() => removeAppliedFilter(tag)}
+                  aria-label={`Pašalinti filtrą ${tag.label}`}
+                >
+                  ×
+                </button>
+              </span>
             ))}
+          </div>
+        </div>
+      )}
+
+      {authPromptVisible && (
+        <div className="auth-like-prompt">
+          <button
+            type="button"
+            className="auth-like-close"
+            onClick={() => setAuthPromptVisible(false)}
+            aria-label="Uždaryti pranešimą"
+          >
+            ×
+          </button>
+          <span>Norėdami pažymėti „patinka“, prisijunkite arba užsiregistruokite.</span>
+          <div className="auth-like-actions">
+            <button type="button" className="btn-secondary" onClick={() => triggerAuthModal("login")}>Prisijungti</button>
+            <button type="button" className="btn-primary" onClick={() => triggerAuthModal("register")}>Registruotis</button>
           </div>
         </div>
       )}
@@ -351,9 +585,32 @@ export default function EventsPage() {
         <>
           <div className="events-grid">
             {events.map((event) => (
-              <div key={event.id} className="event-card">
+              <div
+                key={event.id}
+                className="event-card"
+                onClick={() => openEventDetails(event.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    openEventDetails(event.id);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+              >
                 <div className="event-card-header">
                   <h3 className="event-title">{event.name}</h3>
+                  <button
+                    type="button"
+                    className={`favorite-heart ${event.isFavorite ? "active" : ""}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleFavorite(event.id);
+                    }}
+                    aria-label={event.isFavorite ? "Pašalinti iš patikusių" : "Pažymėti kaip patikusią"}
+                  >
+                    {event.isFavorite ? "♥" : "♡"}
+                  </button>
                   <span className="event-emotion">
                     {event.emotionEmoji} {event.emotionName}
                   </span>
@@ -401,6 +658,89 @@ export default function EventsPage() {
             </button>
           </div>
         </>
+      )}
+
+      {(selectedEventDetails || detailsLoading || detailsError) && <div className="overlay" onClick={closeEventDetails} />}
+      {(selectedEventDetails || detailsLoading || detailsError) && (
+        <div className="event-details-modal" role="dialog" aria-modal="true">
+          <div className="event-details-head">
+            <h2>{selectedEventDetails?.name || "Veiklos informacija"}</h2>
+            <div className="event-details-head-actions">
+              {selectedEventDetails && (
+                <button
+                  type="button"
+                  className={`favorite-heart event-details-favorite ${selectedEventDetails.isFavorite ? "active" : ""}`}
+                  onClick={() => toggleFavorite(selectedEventDetails.id)}
+                  aria-label={selectedEventDetails.isFavorite ? "Pašalinti iš patikusių" : "Pažymėti kaip patikusią"}
+                >
+                  {selectedEventDetails.isFavorite ? "♥" : "♡"}
+                </button>
+              )}
+              <button type="button" className="modal-close" onClick={closeEventDetails}>✕</button>
+            </div>
+          </div>
+
+          {detailsLoading && <p className="events-loading">Kraunama detali informacija...</p>}
+          {detailsError && <p className="events-error">{detailsError}</p>}
+
+          {selectedEventDetails && (
+            <>
+              <div className="event-details-top">
+                <div className="event-details-image-wrap">
+                  {selectedEventDetails.imageUrl ? (
+                    <img
+                      className="event-details-image"
+                      src={getImageSrc(selectedEventDetails.imageUrl)}
+                      alt={selectedEventDetails.name}
+                    />
+                  ) : (
+                    <div className="event-details-image-placeholder">Nuotraukos nera</div>
+                  )}
+                </div>
+
+                <div className="event-details-grid">
+                  <div><strong>Vieta:</strong> {selectedEventDetails.address || "Nenurodyta"}</div>
+                  <div><strong>Rajonas:</strong> {selectedEventDetails.district || "Nenurodyta"}</div>
+                  <div><strong>Laikas:</strong> {selectedEventDetails.startTime ? formatDateTime(selectedEventDetails.startTime) : "Nenurodyta"}</div>
+                  <div><strong>Trukmė:</strong> {selectedEventDetails.duration || "Nenurodyta"}</div>
+                  <div><strong>Kaina:</strong> {getPriceLabel(selectedEventDetails.isPaid)}</div>
+                  <div><strong>Emocija:</strong> {selectedEventDetails.emotionName ? `${selectedEventDetails.emotionName} ${selectedEventDetails.emotionEmoji || ""}` : "Nenurodyta"}</div>
+                  <div><strong>Žmonių kiekis:</strong> {selectedEventDetails.peopleCount || "Nenurodyta"}</div>
+                  <div><strong>Aplinka:</strong> {selectedEventDetails.environment || "Nenurodyta"}</div>
+                </div>
+              </div>
+
+              <div className="event-details-description">
+                <h3>Aprašymas</h3>
+                <p>{selectedEventDetails.description || "Aprašymas nepateiktas."}</p>
+              </div>
+
+              <div className="event-rating-box">
+                <h3>Įvertinimas</h3>
+                <p>Ar ši veikla atitiko jūsų pasirinktas emocijas?</p>
+                <div className="event-rating-actions">
+                  <button
+                    type="button"
+                    className={`rating-btn ${selectedEventDetails.userRating === true ? "active" : ""}`}
+                    disabled={ratingLoading}
+                    onClick={() => submitRating(true)}
+                  >
+                    Taip 👍
+                  </button>
+                  <button
+                    type="button"
+                    className={`rating-btn ${selectedEventDetails.userRating === false ? "active" : ""}`}
+                    disabled={ratingLoading}
+                    onClick={() => submitRating(false)}
+                  >
+                    Ne 👎
+                  </button>
+                </div>
+                {ratingFeedback && <p className="rating-feedback">{ratingFeedback}</p>}
+              </div>
+            </>
+          )}
+        </div>
       )}
 
       {filterModalOpen && <div className="overlay" onClick={closeFilters} />}

@@ -11,6 +11,7 @@ public record EventResponse(
         String emotionEmoji,
         LocalDateTime startTime,
         String duration,
-        String imageUrl
+        String imageUrl,
+        Boolean isFavorite
 ) {
 }

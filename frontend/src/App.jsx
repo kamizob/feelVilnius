@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import EventsPage from "./EventsPage";
+import ProfilePage from "./ProfilePage";
 
 const API_BASE = "/api/auth";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -7,13 +8,15 @@ const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9])\S{8,64}$/;
 
 function App() {
   const [activeModal, setActiveModal] = useState(null);
-  const [currentPage, setCurrentPage] = useState("home");
+  const [currentPage, setCurrentPage] = useState("events");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
   const [loginErrors, setLoginErrors] = useState({});
   const [registerErrors, setRegisterErrors] = useState({});
   const [registerSubmitError, setRegisterSubmitError] = useState("");
+  const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem("authToken"));
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   const [loginForm, setLoginForm] = useState({
     email: "",
@@ -27,6 +30,46 @@ function App() {
     password: "",
     confirmPassword: ""
   });
+
+  useEffect(() => {
+    const handler = (event) => {
+      if (event.detail === "register") {
+        openRegister();
+        return;
+      }
+      openLogin();
+    };
+
+    window.addEventListener("events-auth-action", handler);
+    return () => window.removeEventListener("events-auth-action", handler);
+  }, []);
+
+  useEffect(() => {
+    if (!message) {
+      return;
+    }
+
+    const timeoutId = setTimeout(() => {
+      setMessage("");
+    }, 5000);
+
+    return () => clearTimeout(timeoutId);
+  }, [message]);
+
+  const handleLogout = () => {
+    localStorage.removeItem("authToken");
+    setIsAuthenticated(false);
+    setCurrentPage("events");
+    setMessage("Atsijungta sėkmingai");
+    // Dispatch event to notify EventsPage to refresh favorites
+    window.dispatchEvent(new Event("auth-state-changed"));
+  };
+
+  const handleLoginSuccess = () => {
+    setIsAuthenticated(true);
+    // Dispatch event to notify EventsPage to refresh favorites
+    window.dispatchEvent(new Event("auth-state-changed"));
+  };
 
   const openLogin = () => {
     setMessage("");
@@ -147,6 +190,7 @@ function App() {
       }
       if (data.token) {
         localStorage.setItem("authToken", data.token);
+        handleLoginSuccess();
       }
 
       setIsVerifying(false);
@@ -230,26 +274,53 @@ function App() {
       <header className="topbar">
         <nav className="nav-buttons">
           <button 
-            className={`nav-btn ${currentPage === "home" ? "active" : ""}`}
-            onClick={() => setCurrentPage("home")}
-          >
-            Pagrindinis
-          </button>
-          <button 
             className={`nav-btn ${currentPage === "events" ? "active" : ""}`}
             onClick={() => setCurrentPage("events")}
           >
             Veiklos
           </button>
         </nav>
-        <button className="login-btn" onClick={openLogin}>
-          Prisijungti
-        </button>
+        <div className="auth-buttons">
+          {!isAuthenticated ? (
+            <button className="login-btn" onClick={openLogin}>
+              Prisijungti
+            </button>
+          ) : (
+            <div className="profile-menu-container">
+              <button 
+                className={`nav-btn profile-btn ${showProfileMenu ? "active" : ""}`}
+                onClick={() => setShowProfileMenu(!showProfileMenu)}
+                title="Mano paskyra"
+              >
+                👤
+              </button>
+              {showProfileMenu && (
+                <div className="profile-menu">
+                  <button 
+                    className="profile-menu-item"
+                    onClick={() => {
+                      setCurrentPage("profile");
+                      setShowProfileMenu(false);
+                    }}
+                  >
+                    Mano paskyra
+                  </button>
+                  <button 
+                    className="profile-menu-item logout-item"
+                    onClick={handleLogout}
+                  >
+                    Atsijungti
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </header>
 
       <main className="main">
-        {currentPage === "home" && <div />}
         {currentPage === "events" && <EventsPage />}
+        {currentPage === "profile" && isAuthenticated && <ProfilePage />}
       </main>
 
       {message && <p className="feedback success">{message}</p>}
