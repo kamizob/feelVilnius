@@ -1,6 +1,7 @@
 package org.example.feelvln.event.service;
 
 import org.example.feelvln.event.api.request.EventSearchRequest;
+import org.example.feelvln.event.api.response.EventDetailsResponse;
 import org.example.feelvln.event.api.response.EventResponse;
 import org.example.feelvln.event.api.response.PagedResponse;
 import org.example.feelvln.event.repository.EventDAO;
@@ -32,6 +33,11 @@ public class EventService {
                 totalPages,
                 total
         );
+    }
+    public EventDetailsResponse getById(Integer id) {
+
+        return eventDAO.findById(id)
+                .orElseThrow(() -> new RuntimeException("Event not found"));
     }
 
 

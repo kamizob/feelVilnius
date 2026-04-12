@@ -1,12 +1,14 @@
 package org.example.feelvln.event.repository;
 
 import org.example.feelvln.event.api.request.EventSearchRequest;
+import org.example.feelvln.event.api.response.EventDetailsResponse;
 import org.example.feelvln.event.api.response.EventResponse;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class EventDAOImpl implements EventDAO {
@@ -152,6 +154,59 @@ public class EventDAOImpl implements EventDAO {
 
         return namedParameterJdbcTemplate.queryForObject(sql.toString(), params, Long.class);
     }
+    @Override
+    public Optional<EventDetailsResponse> findById(Integer id) {
+
+        String sql = """
+        SELECT
+            e.id,
+            e.name,
+            e.description,
+            e.address,
+            e.district,
+            e.start_time,
+            e.duration,
+            e.people_count,
+            e.age_limit,
+            e.environment,
+            e.is_paid,
+            e.image_url,
+            e.emotion_id,
+            em.name AS emotion_name,
+            em.emoji AS emotion_emoji
+        FROM event e
+        LEFT JOIN emotion em ON e.emotion_id = em.id
+        WHERE e.id = :id
+        """;
+
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        params.addValue("id", id);
+
+        List<EventDetailsResponse> result = namedParameterJdbcTemplate.query(
+                sql,
+                params,
+                (rs, rowNum) -> new EventDetailsResponse(
+                        rs.getInt("id"),
+                        rs.getString("name"),
+                        rs.getString("description"),
+                        rs.getString("district"),
+                        rs.getString("address"),
+                        rs.getInt("emotion_id"), // ⚠️ jei reikia – pridėk į SELECT
+                        rs.getString("emotion_name"),
+                        rs.getString("emotion_emoji"),
+                        rs.getTimestamp("start_time").toLocalDateTime(),
+                        rs.getString("people_count"),
+                        rs.getString("age_limit"),
+                        rs.getString("duration"),
+                        rs.getString("environment"),
+                        rs.getBoolean("is_paid"),
+                        rs.getString("image_url")
+                )
+        );
+
+        return result.stream().findFirst();
+    }
+
 
 
 

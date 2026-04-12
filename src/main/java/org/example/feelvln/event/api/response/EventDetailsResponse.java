@@ -7,6 +7,7 @@ public record EventDetailsResponse(
         String name,
         String description,
         String district,
+        String address,
         Integer emotionId,
         String emotionName,
         String emotionEmoji,
