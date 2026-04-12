@@ -20,7 +20,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidation(MethodArgumentNotValidException ex) {
         String message = ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> e.getField() + ": " + e.getDefaultMessage())
+            .map(e -> e.getDefaultMessage())
                 .findFirst()
                 .orElse("Validation error");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)

@@ -25,10 +25,15 @@ public class SignUpService {
     }
 
 public SignUpResponse signUp(SignUpRequest signUpRequest) {
+    if (!signUpRequest.password().equals(signUpRequest.confirmPassword())) {
+        throw new RuntimeException("Slaptazodziai nesutampa");
+    }
+
     User existing = authDAO.findByEmail(signUpRequest.email());
     if (existing != null) {
-        throw new RuntimeException("User with this email already exists");
+        throw new RuntimeException("El. pastas jau uzregistruotas");
     }
+
     String password = passwordEncoder.encode(signUpRequest.password());
     User user = new User(
             signUpRequest.email(),
@@ -39,12 +44,13 @@ public SignUpResponse signUp(SignUpRequest signUpRequest) {
     );
     int result = authDAO.signUp(user);
     if (result != SUCCESS) {
-        throw new RuntimeException("Sign up failed");
+        throw new RuntimeException("Registracija nepavyko");
     }
+
     String token = verificationTokenService.generateVerificationToken(user.email());
 
     emailService.sendVerificationEmail(user.email(), token);
-    return new SignUpResponse("Sign up successful! Please verify your email.");
+    return new SignUpResponse("Registracija sekminga. Patvirtinkite el. pasta.");
 
 }
 

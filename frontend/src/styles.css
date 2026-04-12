@@ -130,6 +130,16 @@ body {
   font-size: 1.3rem;
 }
 
+.modal-error {
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
 .info-box {
   margin: 0 0 1rem;
   padding: 0.7rem 0.8rem;
@@ -156,6 +166,24 @@ body {
   border-radius: 8px;
   padding: 0.68rem 0.75rem;
   font: inherit;
+}
+
+.form input.input-invalid {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.15);
+}
+
+.field-error {
+  color: #dc2626;
+  font-size: 0.8rem;
+  margin-top: 0.1rem;
+}
+
+.password-rules {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: #374151;
+  line-height: 1.4;
 }
 
 .form button {

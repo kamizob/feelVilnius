@@ -2,23 +2,28 @@ package org.example.feelvln.auth.api.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record SignUpRequest(
-        @NotBlank(message = "Email is required")
-        @Email(message = "Invalid email format")
+        @NotBlank(message = "Sis laukas yra privalomas")
+        @Email(message = "Neteisingas el. pasto formatas")
         String email,
 
-        @NotBlank(message = "Password is required")
-        @Size(min = 6, max = 60, message = "Password must be 6-60 characters long")
+        @NotBlank(message = "Sis laukas yra privalomas")
+        @Size(min = 8, max = 64, message = "Netinkamas slaptazodis")
+        @Pattern(regexp = "^(?=.*[a-z])(?=.*\\d)(?=.*[^A-Za-z0-9])\\S+$", message = "Netinkamas slaptazodis")
         String password,
 
-        @NotBlank(message = "First name is required")
-        @Size(max = 100, message = "First name is too long")
+        @NotBlank(message = "Sis laukas yra privalomas")
+        String confirmPassword,
+
+        @NotBlank(message = "Sis laukas yra privalomas")
+        @Size(max = 100, message = "Netinkama vardo reiksme")
         String firstName,
 
-        @NotBlank(message = "Last name is required")
-        @Size(max = 100, message = "Last name is too long")
+        @NotBlank(message = "Sis laukas yra privalomas")
+        @Size(max = 100, message = "Netinkama pavardes reiksme")
         String lastName
 ) {
 }

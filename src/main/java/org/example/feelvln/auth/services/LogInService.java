@@ -27,15 +27,15 @@ public class LogInService {
         User user = authDAO.findByEmail(request.email());
 
         if (user == null) {
-            throw new RuntimeException("Invalid email or password");
+            throw new RuntimeException("Neteisingas el. pastas arba slaptazodis");
         }
 
         if (!passwordEncoder.matches(request.password(), user.password())) {
-            throw new RuntimeException("Invalid email or password");
+            throw new RuntimeException("Neteisingas el. pastas arba slaptazodis");
         }
 
         if (!user.isVerified()) {
-            throw new RuntimeException("Email not verified");
+            throw new RuntimeException("El. pastas nepatvirtintas");
         }
 
         String token = jwtService.generateToken(user.email());

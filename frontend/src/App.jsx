@@ -2,14 +2,18 @@ import { useState } from "react";
 import EventsPage from "./EventsPage";
 
 const API_BASE = "/api/auth";
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9])\S{8,64}$/;
 
 function App() {
   const [activeModal, setActiveModal] = useState(null);
   const [currentPage, setCurrentPage] = useState("home");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
+  const [loginErrors, setLoginErrors] = useState({});
+  const [registerErrors, setRegisterErrors] = useState({});
+  const [registerSubmitError, setRegisterSubmitError] = useState("");
 
   const [loginForm, setLoginForm] = useState({
     email: "",
@@ -26,14 +30,15 @@ function App() {
 
   const openLogin = () => {
     setMessage("");
-    setError("");
+    setLoginErrors({});
     setActiveModal("login");
   };
 
   const openRegister = () => {
     setMessage("");
-    setError("");
     setIsVerifying(false);
+    setRegisterErrors({});
+    setRegisterSubmitError("");
     setActiveModal("register");
   };
 
@@ -45,17 +50,77 @@ function App() {
   const handleLoginChange = (e) => {
     const { name, value } = e.target;
     setLoginForm((prev) => ({ ...prev, [name]: value }));
+    setLoginErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
   const handleRegisterChange = (e) => {
     const { name, value } = e.target;
     setRegisterForm((prev) => ({ ...prev, [name]: value }));
+    setRegisterErrors((prev) => ({ ...prev, [name]: "" }));
+    setRegisterSubmitError("");
+  };
+
+  const validateLoginForm = () => {
+    const nextErrors = {};
+
+    if (!loginForm.email.trim()) {
+      nextErrors.email = "Šis laukas yra privalomas";
+    } else if (!EMAIL_REGEX.test(loginForm.email)) {
+      nextErrors.email = "Neteisingas el. pašto formatas";
+    }
+
+    if (!loginForm.password) {
+      nextErrors.password = "1";
+      if (!nextErrors.email) {
+        nextErrors.email = "Šis laukas yra privalomas";
+      }
+    }
+
+    return nextErrors;
+  };
+
+  const validateRegisterForm = () => {
+    const nextErrors = {};
+
+    if (!registerForm.firstName.trim()) {
+      nextErrors.firstName = "Šis laukas yra privalomas";
+    }
+
+    if (!registerForm.lastName.trim()) {
+      nextErrors.lastName = "Šis laukas yra privalomas";
+    }
+
+    if (!registerForm.email.trim()) {
+      nextErrors.email = "Šis laukas yra privalomas";
+    } else if (!EMAIL_REGEX.test(registerForm.email)) {
+      nextErrors.email = "Neteisingas el. pašto formatas";
+    }
+
+    if (!registerForm.password) {
+      nextErrors.password = "Šis laukas yra privalomas";
+    } else if (!PASSWORD_REGEX.test(registerForm.password)) {
+      nextErrors.password = "Netinkamas slaptažodis";
+    }
+
+    if (!registerForm.confirmPassword) {
+      nextErrors.confirmPassword = "Šis laukas yra privalomas";
+    } else if (registerForm.password !== registerForm.confirmPassword) {
+      nextErrors.confirmPassword = "Slaptažodžiai nesutampa";
+    }
+
+    return nextErrors;
   };
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
+    const nextErrors = validateLoginForm();
+    if (Object.keys(nextErrors).length > 0) {
+      setLoginErrors(nextErrors);
+      return;
+    }
+
     setLoading(true);
-    setError("");
+    setLoginErrors({});
     setMessage("");
 
     try {
@@ -70,7 +135,15 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Prisijungti nepavyko. Patikrinkite el. pasta ir slaptazodi.");
+        let backendError = data.error || "Neteisingi prisijungimo duomenys";
+        if (backendError === "Invalid email or password") {
+          backendError = "Neteisingas el. pastas arba slaptazodis";
+        }
+        if (backendError === "Email not verified") {
+          backendError = "El. pastas nepatvirtintas";
+        }
+        setLoginErrors({ email: backendError });
+        return;
       }
       if (data.token) {
         localStorage.setItem("authToken", data.token);
@@ -80,7 +153,7 @@ function App() {
       setMessage("Prisijungta sekmingai.");
       closeModal();
     } catch (err) {
-      setError(err.message || "Ivyko klaida jungiantis.");
+      setLoginErrors({ email: err.message || "Ivyko klaida jungiantis" });
     } finally {
       setLoading(false);
     }
@@ -88,22 +161,25 @@ function App() {
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError("");
+    setRegisterSubmitError("");
     setMessage("");
+    const nextErrors = validateRegisterForm();
 
-    if (registerForm.password !== registerForm.confirmPassword) {
-      setError("Slaptazodziai nesutampa.");
-      setLoading(false);
+    if (Object.keys(nextErrors).length > 0) {
+      setRegisterErrors(nextErrors);
+      setRegisterSubmitError(Object.values(nextErrors)[0]);
       return;
     }
+
+    setLoading(true);
 
     try {
       const payload = {
         firstName: registerForm.firstName,
         lastName: registerForm.lastName,
         email: registerForm.email,
-        password: registerForm.password
+        password: registerForm.password,
+        confirmPassword: registerForm.confirmPassword
       };
 
       const response = await fetch(`${API_BASE}/register`, {
@@ -117,7 +193,19 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Registracija nepavyko. Patikrinkite duomenis.");
+        const backendError = data.error || "Registracija nepavyko. Patikrinkite duomenis.";
+
+        if (backendError === "El. pastas jau uzregistruotas") {
+          setRegisterErrors((prev) => ({ ...prev, email: backendError }));
+        }
+        if (backendError === "Netinkamas slaptazodis") {
+          setRegisterErrors((prev) => ({ ...prev, password: backendError }));
+        }
+        if (backendError === "Slaptazodziai nesutampa") {
+          setRegisterErrors((prev) => ({ ...prev, confirmPassword: backendError }));
+        }
+        setRegisterSubmitError(backendError);
+        return;
       }
       
       setIsVerifying(true);
@@ -131,7 +219,7 @@ function App() {
         confirmPassword: ""
       });
     } catch (err) {
-      setError(err.message || "Ivyko klaida registruojantis.");
+      setRegisterSubmitError(err.message || "Ivyko klaida registruojantis");
     } finally {
       setLoading(false);
     }
@@ -165,7 +253,6 @@ function App() {
       </main>
 
       {message && <p className="feedback success">{message}</p>}
-      {error && <p className="feedback error">{error}</p>}
 
       {(activeModal || isVerifying) && <div className="overlay" onClick={closeModal} />}
 
@@ -180,8 +267,10 @@ function App() {
                 name="email"
                 value={loginForm.email}
                 onChange={handleLoginChange}
+                className={loginErrors.email ? "input-invalid" : ""}
                 required
               />
+              {loginErrors.email && <span className="field-error">{loginErrors.email}</span>}
             </label>
 
             <label>
@@ -191,6 +280,7 @@ function App() {
                 name="password"
                 value={loginForm.password}
                 onChange={handleLoginChange}
+                className={loginErrors.password ? "input-invalid" : ""}
                 required
               />
             </label>
@@ -208,6 +298,7 @@ function App() {
       {activeModal === "register" && (
         <div className="modal" role="dialog" aria-modal="true">
           <h2>Registracija</h2>
+          {registerSubmitError && <p className="modal-error">{registerSubmitError}</p>}
           <form onSubmit={handleRegisterSubmit} className="form">
             <label>
               Vardas
@@ -216,8 +307,10 @@ function App() {
                 name="firstName"
                 value={registerForm.firstName}
                 onChange={handleRegisterChange}
+                className={registerErrors.firstName ? "input-invalid" : ""}
                 required
               />
+              {registerErrors.firstName && <span className="field-error">{registerErrors.firstName}</span>}
             </label>
 
             <label>
@@ -227,8 +320,10 @@ function App() {
                 name="lastName"
                 value={registerForm.lastName}
                 onChange={handleRegisterChange}
+                className={registerErrors.lastName ? "input-invalid" : ""}
                 required
               />
+              {registerErrors.lastName && <span className="field-error">{registerErrors.lastName}</span>}
             </label>
 
             <label>
@@ -238,8 +333,10 @@ function App() {
                 name="email"
                 value={registerForm.email}
                 onChange={handleRegisterChange}
+                className={registerErrors.email ? "input-invalid" : ""}
                 required
               />
+              {registerErrors.email && <span className="field-error">{registerErrors.email}</span>}
             </label>
 
             <label>
@@ -249,9 +346,16 @@ function App() {
                 name="password"
                 value={registerForm.password}
                 onChange={handleRegisterChange}
-                minLength={6}
+                minLength={8}
+                maxLength={64}
+                className={registerErrors.password ? "input-invalid" : ""}
                 required
               />
+              {registerErrors.password && <span className="field-error">{registerErrors.password}</span>}
+              <p className="password-rules">
+                Slaptažodžio reikalavimai: minimalus ilgis 8, maksimalus ilgis 64, bent 1 mažoji raidė,
+                bent 1 skaičius, bent 1 specialus simbolis, be tarpų.
+              </p>
             </label>
 
             <label>
@@ -261,9 +365,12 @@ function App() {
                 name="confirmPassword"
                 value={registerForm.confirmPassword}
                 onChange={handleRegisterChange}
-                minLength={6}
+                minLength={8}
+                maxLength={64}
+                className={registerErrors.confirmPassword ? "input-invalid" : ""}
                 required
               />
+              {registerErrors.confirmPassword && <span className="field-error">{registerErrors.confirmPassword}</span>}
             </label>
 
             <button type="submit" disabled={loading}>
