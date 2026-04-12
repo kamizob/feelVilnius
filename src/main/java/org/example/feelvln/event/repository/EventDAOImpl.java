@@ -1,123 +1,158 @@
 package org.example.feelvln.event.repository;
 
-import org.example.feelvln.event.domain.Event;
-import org.example.feelvln.event.domain.EventSearchCriteria;
-import org.example.feelvln.emotion.domain.Emotion;
+import org.example.feelvln.event.api.request.EventSearchRequest;
+import org.example.feelvln.event.api.response.EventResponse;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Map;
 
 @Repository
 public class EventDAOImpl implements EventDAO {
+    private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
-    private final NamedParameterJdbcTemplate jdbcTemplate;
-
-    public EventDAOImpl(NamedParameterJdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public EventDAOImpl(NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
+        this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
     }
 
     @Override
-    public List<Event> getAllEvents(EventSearchCriteria criteria, int page, int pageSize) {
-        int offset = (page - 1) * pageSize;
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("limit", pageSize)
-                .addValue("offset", offset);
+    public List<EventResponse> search(EventSearchRequest request, int page, int size) {
 
-        String whereClause = buildWhereClause(criteria, params);
-        String sql = "SELECT id, name, description, address, district, start_time, duration, emotion_id " +
-                "FROM event " + whereClause +
-                " ORDER BY start_time DESC " +
-                "LIMIT :limit OFFSET :offset";
+        StringBuilder sql = new StringBuilder("""
+                SELECT
+                    e.id,
+                    e.name,
+                    e.address,
+                    e.emotion_id,
+                    e.start_time,
+                    e.duration,
+                    e.image_url,
+                    em.name as emotion_name,
+                    em.emoji as emotion_emoji
+                FROM event e
+                LEFT JOIN emotion em ON e.emotion_id = em.id
+                WHERE 1=1
+                """);
 
-        return jdbcTemplate.query(sql, params, (rs, rowNum) ->
-                new Event(
-                        rs.getInt("id"),
-                        rs.getString("name"),
-                        rs.getString("description"),
-                        rs.getString("address"),
-                        rs.getString("district"),
-                        rs.getTimestamp("start_time").toLocalDateTime(),
-                        rs.getString("duration"),
-                        rs.getInt("emotion_id")
-                )
-        );
-    }
+        MapSqlParameterSource params = new MapSqlParameterSource();
 
-    @Override
-        public long getTotalCount(EventSearchCriteria criteria) {
-                MapSqlParameterSource params = new MapSqlParameterSource();
-                String whereClause = buildWhereClause(criteria, params);
-                String sql = "SELECT COUNT(*) FROM event " + whereClause;
-                Long count = jdbcTemplate.queryForObject(sql, params, Long.class);
-                return count == null ? 0L : count;
-    }
-
-    @Override
-    public Event getEventById(int id) {
-        String sql = "SELECT id, name, description, address, district, start_time, duration, emotion_id " +
-                "FROM event WHERE id = :id";
-
-        List<Event> result = jdbcTemplate.query(sql, Map.of("id", id), (rs, rowNum) ->
-                new Event(
-                        rs.getInt("id"),
-                        rs.getString("name"),
-                        rs.getString("description"),
-                        rs.getString("address"),
-                        rs.getString("district"),
-                        rs.getTimestamp("start_time").toLocalDateTime(),
-                        rs.getString("duration"),
-                        rs.getInt("emotion_id")
-                )
-        );
-        return result.isEmpty() ? null : result.get(0);
-    }
-
-    @Override
-    public Emotion getEmotionById(int id) {
-        String sql = "SELECT id, name, emoji, category_id FROM emotion WHERE id = :id";
-
-        List<Emotion> result = jdbcTemplate.query(sql, Map.of("id", id), (rs, rowNum) ->
-                new Emotion(
-                        rs.getInt("id"),
-                        rs.getString("name"),
-                        rs.getString("emoji"),
-                        String.valueOf(rs.getInt("category_id"))
-                )
-        );
-        return result.isEmpty() ? null : result.get(0);
-    }
-
-        private String buildWhereClause(EventSearchCriteria criteria, MapSqlParameterSource params) {
-                StringBuilder where = new StringBuilder(" WHERE 1=1");
-
-                if (criteria != null && criteria.emotionId() != null) {
-                        where.append(" AND emotion_id = :emotionId");
-                        params.addValue("emotionId", criteria.emotionId());
-                }
-
-                if (criteria != null && criteria.district() != null && !criteria.district().isBlank()) {
-                        where.append(" AND LOWER(district) = LOWER(:district)");
-                        params.addValue("district", criteria.district().trim());
-                }
-
-                if (criteria != null && criteria.search() != null && !criteria.search().isBlank()) {
-                        where.append(" AND (LOWER(name) LIKE LOWER(:search) OR LOWER(description) LIKE LOWER(:search))");
-                        params.addValue("search", "%" + criteria.search().trim() + "%");
-                }
-
-                if (criteria != null && criteria.dateFrom() != null) {
-                        where.append(" AND start_time >= :dateFrom");
-                        params.addValue("dateFrom", criteria.dateFrom());
-                }
-
-                if (criteria != null && criteria.dateTo() != null) {
-                        where.append(" AND start_time <= :dateTo");
-                        params.addValue("dateTo", criteria.dateTo());
-                }
-
-                return where.toString();
+        if (request.emotionIds() != null && !request.emotionIds().isEmpty()) {
+            sql.append(" AND e.emotion_id IN (:emotionIds)");
+            params.addValue("emotionIds", request.emotionIds());
         }
+
+        if (request.districts() != null && !request.districts().isEmpty()) {
+            sql.append(" AND e.district IN (:districts)");
+            params.addValue("districts", request.districts());
+        }
+
+        if (request.ageLimits() != null && !request.ageLimits().isEmpty()) {
+            sql.append(" AND e.age_limit IN (:ageLimits)");
+            params.addValue("ageLimits", request.ageLimits());
+        }
+
+        if (request.peopleCount() != null) {
+            sql.append(" AND e.people_count = :peopleCount");
+            params.addValue("peopleCount", request.peopleCount());
+        }
+
+        if (request.duration() != null) {
+            sql.append(" AND e.duration = :duration");
+            params.addValue("duration", request.duration());
+        }
+
+        if (request.environment() != null) {
+            sql.append(" AND e.environment = :environment");
+            params.addValue("environment", request.environment());
+        }
+
+        if (request.isPaid() != null) {
+            sql.append(" AND e.is_paid = :isPaid");
+            params.addValue("isPaid", request.isPaid());
+        }
+
+        if (request.startFrom() != null) {
+            sql.append(" AND e.start_time >= :startFrom");
+            params.addValue("startFrom", request.startFrom());
+        }
+        sql.append(" AND e.start_time >= NOW()");
+
+        sql.append(" ORDER BY e.start_time ASC");
+
+        sql.append(" LIMIT :limit OFFSET :offset");
+        params.addValue("limit", size);
+        params.addValue("offset", page * size);
+
+        return namedParameterJdbcTemplate.query(sql.toString(), params, (rs, rowNum) ->
+                new EventResponse(
+                        rs.getInt("id"),
+                        rs.getString("name"),
+                        rs.getString("address"),
+                        rs.getInt("emotion_id"),
+                        rs.getString("emotion_name"),
+                        rs.getString("emotion_emoji"),
+                        rs.getTimestamp("start_time").toLocalDateTime(),
+                        rs.getString("duration"),
+                        rs.getString("image_url")
+                )
+        );
+    }
+    @Override
+    public long count(EventSearchRequest request) {
+
+        StringBuilder sql = new StringBuilder("""
+            SELECT COUNT(*)
+            FROM event e
+            WHERE 1=1
+            """);
+
+        MapSqlParameterSource params = new MapSqlParameterSource();
+
+        if (request.emotionIds() != null && !request.emotionIds().isEmpty()) {
+            sql.append(" AND e.emotion_id IN (:emotionIds)");
+            params.addValue("emotionIds", request.emotionIds());
+        }
+
+        if (request.districts() != null && !request.districts().isEmpty()) {
+            sql.append(" AND e.district IN (:districts)");
+            params.addValue("districts", request.districts());
+        }
+
+        if (request.ageLimits() != null && !request.ageLimits().isEmpty()) {
+            sql.append(" AND e.age_limit IN (:ageLimits)");
+            params.addValue("ageLimits", request.ageLimits());
+        }
+
+        if (request.peopleCount() != null) {
+            sql.append(" AND e.people_count = :peopleCount");
+            params.addValue("peopleCount", request.peopleCount());
+        }
+
+        if (request.duration() != null) {
+            sql.append(" AND e.duration = :duration");
+            params.addValue("duration", request.duration());
+        }
+
+        if (request.environment() != null) {
+            sql.append(" AND e.environment = :environment");
+            params.addValue("environment", request.environment());
+        }
+
+        if (request.isPaid() != null) {
+            sql.append(" AND e.is_paid = :isPaid");
+            params.addValue("isPaid", request.isPaid());
+        }
+
+        if (request.startFrom() != null) {
+            sql.append(" AND e.start_time >= :startFrom");
+            params.addValue("startFrom", request.startFrom());
+        }
+        sql.append(" AND e.start_time >= NOW()");
+
+        return namedParameterJdbcTemplate.queryForObject(sql.toString(), params, Long.class);
+    }
+
+
+
 }
