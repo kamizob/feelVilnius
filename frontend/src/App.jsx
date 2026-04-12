@@ -1,9 +1,11 @@
 import { useState } from "react";
+import EventsPage from "./EventsPage";
 
 const API_BASE = "/api/auth";
 
 function App() {
   const [activeModal, setActiveModal] = useState(null);
+  const [currentPage, setCurrentPage] = useState("home");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -138,12 +140,29 @@ function App() {
   return (
     <div className="page">
       <header className="topbar">
+        <nav className="nav-buttons">
+          <button 
+            className={`nav-btn ${currentPage === "home" ? "active" : ""}`}
+            onClick={() => setCurrentPage("home")}
+          >
+            Pagrindinis
+          </button>
+          <button 
+            className={`nav-btn ${currentPage === "events" ? "active" : ""}`}
+            onClick={() => setCurrentPage("events")}
+          >
+            Veiklos
+          </button>
+        </nav>
         <button className="login-btn" onClick={openLogin}>
           Prisijungti
         </button>
       </header>
 
-      <main className="main" />
+      <main className="main">
+        {currentPage === "home" && <div />}
+        {currentPage === "events" && <EventsPage />}
+      </main>
 
       {message && <p className="feedback success">{message}</p>}
       {error && <p className="feedback error">{error}</p>}
