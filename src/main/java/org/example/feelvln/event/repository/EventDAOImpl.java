@@ -1,6 +1,7 @@
 package org.example.feelvln.event.repository;
 
 import org.example.feelvln.event.api.request.EventSearchRequest;
+import org.example.feelvln.event.api.response.EmotionFilterOptionResponse;
 import org.example.feelvln.event.api.response.EventResponse;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -152,6 +153,45 @@ public class EventDAOImpl implements EventDAO {
 
         return namedParameterJdbcTemplate.queryForObject(sql.toString(), params, Long.class);
     }
+
+        @Override
+        public List<String> getAvailableDistricts() {
+        String sql = """
+            SELECT DISTINCT e.district
+            FROM event e
+            WHERE e.district IS NOT NULL
+              AND e.district <> ''
+              AND e.start_time >= NOW()
+            ORDER BY e.district
+            """;
+
+        return namedParameterJdbcTemplate.query(
+            sql,
+            new MapSqlParameterSource(),
+            (rs, rowNum) -> rs.getString("district")
+        );
+        }
+
+        @Override
+        public List<EmotionFilterOptionResponse> getAvailableEmotions() {
+        String sql = """
+            SELECT DISTINCT em.id, em.name, em.emoji
+            FROM event e
+            JOIN emotion em ON em.id = e.emotion_id
+            WHERE e.start_time >= NOW()
+            ORDER BY em.id
+            """;
+
+        return namedParameterJdbcTemplate.query(
+            sql,
+            new MapSqlParameterSource(),
+            (rs, rowNum) -> new EmotionFilterOptionResponse(
+                rs.getInt("id"),
+                rs.getString("name"),
+                rs.getString("emoji")
+            )
+        );
+        }
 
 
 

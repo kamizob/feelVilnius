@@ -303,12 +303,64 @@ body {
 
 .events-header {
   margin-bottom: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 .events-header h1 {
   font-size: 2rem;
   margin: 0;
   color: var(--ink);
+}
+
+.filters-btn {
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: rgba(15, 118, 110, 0.1);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  padding: 0.55rem 1rem;
+  cursor: pointer;
+}
+
+.filters-btn:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.applied-filters-bar {
+  border: 2px solid #7e22ce;
+  background: #f3e8ff;
+  border-radius: 16px;
+  padding: 0.85rem 1rem;
+  margin: 0 0 1.2rem;
+}
+
+.applied-filters-title {
+  margin: 0 0 0.55rem;
+  font-weight: 700;
+  color: #312e81;
+}
+
+.applied-filters-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.applied-filter-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.65rem;
+  border: 2px solid #0e7490;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #1f2937;
+  font-size: 0.86rem;
+  font-weight: 600;
 }
 
 .events-error {
@@ -438,6 +490,147 @@ body {
   text-align: center;
 }
 
+.filters-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(94vw, 760px);
+  max-height: 88vh;
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
+  z-index: 2;
+  padding: 1.2rem;
+}
+
+.filters-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.filters-modal-header h2 {
+  margin: 0;
+}
+
+.modal-close {
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.filters-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.filter-group {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.emotion-group {
+  grid-column: 1 / -1;
+}
+
+.filter-group label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.filter-group select,
+.filter-group input {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  padding: 0.62rem 0.7rem;
+}
+
+.checkbox-dropdown {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  max-height: 170px;
+  overflow: auto;
+  padding: 0.4rem;
+  background: #fff;
+}
+
+.emotion-dropdown summary {
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.62rem 0.7rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.92rem;
+}
+
+.emotion-dropdown summary::-webkit-details-marker {
+  display: none;
+}
+
+.emotion-categories-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr);
+  gap: 0.6rem;
+}
+
+.emotion-categories-list {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.emotion-category-btn {
+  border: 1px solid #a21caf;
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.5rem 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.emotion-category-btn.active,
+.emotion-category-btn:hover {
+  background: #fdf4ff;
+}
+
+.emotion-options-panel {
+  max-height: 230px;
+}
+
+.checkbox-option {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.92rem;
+  padding: 0.3rem 0.2rem;
+}
+
+.filter-info {
+  margin: 0;
+  color: #b45309;
+  font-size: 0.84rem;
+}
+
+.filters-actions {
+  margin-top: 1rem;
+  display: flex;
+  gap: 0.7rem;
+  justify-content: flex-end;
+}
+
 @media (max-width: 480px) {
   .topbar {
     padding: 1rem;
@@ -450,6 +643,27 @@ body {
   }
 
   .events-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .events-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .applied-filters-bar {
+    width: 100%;
+  }
+
+  .filters-body {
+    grid-template-columns: 1fr;
+  }
+
+  .filters-actions {
+    flex-direction: column-reverse;
+  }
+
+  .emotion-categories-layout {
     grid-template-columns: 1fr;
   }
 }

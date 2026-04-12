@@ -1,6 +1,7 @@
 package org.example.feelvln.event.service;
 
 import org.example.feelvln.event.api.request.EventSearchRequest;
+import org.example.feelvln.event.api.response.EventFilterOptionsResponse;
 import org.example.feelvln.event.api.response.EventResponse;
 import org.example.feelvln.event.api.response.PagedResponse;
 import org.example.feelvln.event.repository.EventDAO;
@@ -12,10 +13,15 @@ import java.util.List;
 public class EventService {
     private final EventDAO eventDAO;
 
-    public EventService(EventDAO eventDAO) {
+    private final EventSearchValidator validator;
+
+    public EventService(EventDAO eventDAO, EventSearchValidator validator) {
         this.eventDAO = eventDAO;
+        this.validator = validator;
     }
     public PagedResponse<EventResponse> search(EventSearchRequest request) {
+
+        validator.validate(request);
 
         int page = request.page() != null ? request.page() : 0;
         int size = request.size() != null ? request.size() : 10;
@@ -32,6 +38,18 @@ public class EventService {
                 totalPages,
                 total
         );
+    }
+
+    public EventFilterOptionsResponse getFilterOptions() {
+        return new EventFilterOptionsResponse(
+                eventDAO.getAvailableEmotions(),
+                eventDAO.getAvailableDistricts()
+        );
+    }
+
+    public long count(EventSearchRequest request) {
+        validator.validate(request);
+        return eventDAO.count(request);
     }
 
 
