@@ -56,6 +56,44 @@ CREATE TABLE app_user (
                           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE favorite_activity (
+                                   id SERIAL PRIMARY KEY,
+                                   user_id INT NOT NULL,
+                                   event_id INT NOT NULL,
+                                   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                                   CONSTRAINT fk_favorite_activity_user
+                                       FOREIGN KEY (user_id)
+                                           REFERENCES app_user(id)
+                                           ON DELETE CASCADE,
+                                   CONSTRAINT fk_favorite_activity_event
+                                       FOREIGN KEY (event_id)
+                                           REFERENCES event(id)
+                                           ON DELETE CASCADE,
+                                   CONSTRAINT uq_favorite_activity_user_event
+                                       UNIQUE (user_id, event_id)
+);
+
+CREATE TABLE rating (
+                        id SERIAL PRIMARY KEY,
+                        user_id INT,
+                        event_id INT NOT NULL,
+                        is_positive BOOLEAN NOT NULL,
+                        ip_address VARCHAR(64),
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        CONSTRAINT fk_rating_user
+                            FOREIGN KEY (user_id)
+                                REFERENCES app_user(id)
+                                ON DELETE SET NULL,
+                        CONSTRAINT fk_rating_event
+                            FOREIGN KEY (event_id)
+                                REFERENCES event(id)
+                                ON DELETE CASCADE,
+                        CONSTRAINT uq_rating_user_event
+                            UNIQUE (user_id, event_id),
+                        CONSTRAINT uq_rating_ip_event
+                            UNIQUE (ip_address, event_id)
+);
+
 -- Categories
 INSERT INTO emotion_category (name) VALUES
                                         ('Ramybė ir poilsis'),
