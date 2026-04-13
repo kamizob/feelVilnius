@@ -280,6 +280,19 @@ function App() {
             Veiklos
           </button>
         </nav>
+        <button
+          type="button"
+          className="brand-logo"
+          aria-label="Grįžti į veiklų sąrašą"
+          onClick={() => {
+            setCurrentPage("events");
+            setShowProfileMenu(false);
+          }}
+        >
+          <span className="brand-feel">Feel</span>
+          <span className="brand-heart">♡︎</span>
+          <span className="brand-vilnius">ilnius</span>
+        </button>
         <div className="auth-buttons">
           {!isAuthenticated ? (
             <button className="login-btn" onClick={openLogin}>

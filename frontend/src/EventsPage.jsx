@@ -40,13 +40,20 @@ const EMOTION_CATEGORIES = [
 
 const createEmptyFilters = () => ({
   emotionIds: [],
-  district: "",
+  districts: [],
   startFrom: "",
   duration: "",
   environment: "",
   peopleCount: "",
-  ageLimit: "",
+  ageLimits: [],
   price: ""
+});
+
+const cloneFilters = (filters) => ({
+  ...filters,
+  emotionIds: [...filters.emotionIds],
+  districts: [...filters.districts],
+  ageLimits: [...filters.ageLimits]
 });
 
 export default function EventsPage() {
@@ -138,8 +145,8 @@ export default function EventsPage() {
     if (filters.emotionIds.length > 0) {
       payload.emotionIds = filters.emotionIds;
     }
-    if (filters.district) {
-      payload.districts = [filters.district];
+    if (filters.districts.length > 0) {
+      payload.districts = filters.districts;
     }
     if (filters.startFrom) {
       payload.startFrom = `${filters.startFrom}:00`;
@@ -153,8 +160,8 @@ export default function EventsPage() {
     if (filters.peopleCount) {
       payload.peopleCount = filters.peopleCount;
     }
-    if (filters.ageLimit) {
-      payload.ageLimits = [filters.ageLimit];
+    if (filters.ageLimits.length > 0) {
+      payload.ageLimits = filters.ageLimits;
     }
     if (filters.price) {
       payload.isPaid = filters.price === "paid";
@@ -166,7 +173,7 @@ export default function EventsPage() {
   const buildSearchPayload = (filters, page) => ({
     ...buildFilterPayload(filters),
     page: page - 1,
-    size: 10
+    size: 9
   });
 
   const fetchPreviewCount = async (filters) => {
@@ -281,22 +288,9 @@ export default function EventsPage() {
   const handleEmotionToggle = (emotionId) => {
     setEmotionInfo("");
     setPendingFilters((prev) => {
-      const alreadySelected = prev.emotionIds.includes(emotionId);
-      if (alreadySelected) {
-        return {
-          ...prev,
-          emotionIds: prev.emotionIds.filter((id) => id !== emotionId)
-        };
-      }
-
-      if (prev.emotionIds.length >= 3) {
-        setEmotionInfo("Galima pasirinkti tik 3 emocijas");
-        return prev;
-      }
-
       return {
         ...prev,
-        emotionIds: [...prev.emotionIds, emotionId]
+        emotionIds: getNextEmotionIds(prev.emotionIds, emotionId)
       };
     });
   };
@@ -363,10 +357,7 @@ export default function EventsPage() {
   };
 
   const openFilters = () => {
-    const nextFilters = {
-      ...appliedFilters,
-      emotionIds: [...appliedFilters.emotionIds]
-    };
+    const nextFilters = cloneFilters(appliedFilters);
     setPendingFilters(nextFilters);
     setEmotionInfo("");
     setHoveredEmotionCategory(EMOTION_CATEGORIES[0].key);
@@ -379,19 +370,73 @@ export default function EventsPage() {
     setEmotionInfo("");
   };
 
-  const applyFilters = () => {
-    setAppliedFilters(pendingFilters);
+  const syncFilters = (nextFilters) => {
+    const normalizedFilters = cloneFilters(nextFilters);
+    setPendingFilters(normalizedFilters);
+    setAppliedFilters(cloneFilters(normalizedFilters));
+    setEmotionInfo("");
     setCurrentPage(1);
+  };
+
+  const applyFilters = () => {
+    syncFilters(pendingFilters);
     closeFilters();
   };
 
   const clearAllFilters = () => {
     const emptyFilters = createEmptyFilters();
-    setPendingFilters(emptyFilters);
-    setAppliedFilters(createEmptyFilters());
-    setEmotionInfo("");
-    setCurrentPage(1);
+    syncFilters(emptyFilters);
     fetchPreviewCount(emptyFilters);
+  };
+
+  const applyQuickFilterChanges = (changes) => {
+    syncFilters({
+      ...appliedFilters,
+      emotionIds: [...appliedFilters.emotionIds],
+      ...changes
+    });
+  };
+
+  const getNextEmotionIds = (selectedEmotionIds, emotionId) => {
+    const alreadySelected = selectedEmotionIds.includes(emotionId);
+    if (alreadySelected) {
+      return selectedEmotionIds.filter((id) => id !== emotionId);
+    }
+
+    if (selectedEmotionIds.length >= 3) {
+      setEmotionInfo("Galima pasirinkti tik 3 emocijas");
+      return selectedEmotionIds;
+    }
+
+    return [...selectedEmotionIds, emotionId];
+  };
+
+  const handleQuickEmotionToggle = (emotionId) => {
+    setEmotionInfo("");
+    applyQuickFilterChanges({
+      emotionIds: getNextEmotionIds(appliedFilters.emotionIds, emotionId)
+    });
+  };
+
+  const toggleFilterValue = (selectedValues, value) =>
+    selectedValues.includes(value)
+      ? selectedValues.filter((item) => item !== value)
+      : [...selectedValues, value];
+
+  const getMultiSelectLabel = (selectedValues, options, emptyLabel) => {
+    if (selectedValues.length === 0) {
+      return emptyLabel;
+    }
+
+    const labels = options
+      .filter((option) => selectedValues.includes(option.value))
+      .map((option) => option.label);
+
+    if (labels.length <= 2) {
+      return labels.join(", ");
+    }
+
+    return `${labels.slice(0, 2).join(", ")} +${labels.length - 2}`;
   };
 
   const removeAppliedFilter = (tag) => {
@@ -402,7 +447,7 @@ export default function EventsPage() {
         next.emotionIds = next.emotionIds.filter((id) => id !== tag.value);
       }
       if (tag.type === "district") {
-        next.district = "";
+        next.districts = next.districts.filter((district) => district !== tag.value);
       }
       if (tag.type === "startFrom") {
         next.startFrom = "";
@@ -417,7 +462,7 @@ export default function EventsPage() {
         next.peopleCount = "";
       }
       if (tag.type === "ageLimit") {
-        next.ageLimit = "";
+        next.ageLimits = next.ageLimits.filter((ageLimit) => ageLimit !== tag.value);
       }
       if (tag.type === "price") {
         next.price = "";
@@ -433,14 +478,31 @@ export default function EventsPage() {
 
   const activeFilterCount = [
     appliedFilters.emotionIds.length > 0,
-    Boolean(appliedFilters.district),
+    appliedFilters.districts.length > 0,
     Boolean(appliedFilters.startFrom),
     Boolean(appliedFilters.duration),
     Boolean(appliedFilters.environment),
     Boolean(appliedFilters.peopleCount),
-    Boolean(appliedFilters.ageLimit),
+    appliedFilters.ageLimits.length > 0,
     Boolean(appliedFilters.price)
   ].filter(Boolean).length;
+  const districtOptions = filterOptions.districts.map((district) => ({
+    value: district,
+    label: district
+  }));
+  const emotionFilterOptions = filterOptions.emotions.map((emotion) => ({
+    value: emotion.id,
+    label: `${emotion.name} ${emotion.emoji}`
+  }));
+  const ageLimitFilterOptions = AGE_LIMIT_OPTIONS.map((option) => ({
+    value: option,
+    label: option
+  }));
+  const quickEmotionLabel = getMultiSelectLabel(appliedFilters.emotionIds, emotionFilterOptions, "Visos emocijos");
+  const quickDistrictLabel = getMultiSelectLabel(appliedFilters.districts, districtOptions, "Visi mikrorajonai");
+  const pendingDistrictLabel = getMultiSelectLabel(pendingFilters.districts, districtOptions, "Pasirinkti");
+  const pendingAgeLimitLabel = getMultiSelectLabel(pendingFilters.ageLimits, ageLimitFilterOptions, "Pasirinkti");
+
   const formatDateTime = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleString("lt-LT", {
@@ -497,9 +559,9 @@ export default function EventsPage() {
       }
     }
 
-    if (appliedFilters.district) {
-      tags.push({ key: "district", label: appliedFilters.district, type: "district", value: null });
-    }
+    appliedFilters.districts.forEach((district) => {
+      tags.push({ key: `district-${district}`, label: district, type: "district", value: district });
+    });
     if (appliedFilters.startFrom) {
       tags.push({ key: "startFrom", label: formatFilterDateTime(appliedFilters.startFrom), type: "startFrom", value: null });
     }
@@ -512,9 +574,9 @@ export default function EventsPage() {
     if (appliedFilters.peopleCount) {
       tags.push({ key: "peopleCount", label: appliedFilters.peopleCount, type: "peopleCount", value: null });
     }
-    if (appliedFilters.ageLimit) {
-      tags.push({ key: "ageLimit", label: appliedFilters.ageLimit, type: "ageLimit", value: null });
-    }
+    appliedFilters.ageLimits.forEach((ageLimit) => {
+      tags.push({ key: `ageLimit-${ageLimit}`, label: ageLimit, type: "ageLimit", value: ageLimit });
+    });
     if (appliedFilters.price) {
       tags.push({ key: "price", label: appliedFilters.price === "free" ? "nemokama" : "mokama", type: "price", value: null });
     }
@@ -526,9 +588,85 @@ export default function EventsPage() {
     <div className="events-page">
       <div className="events-header">
         <h1>Veiklos Vilniuje</h1>
-        <button className="filters-btn" type="button" onClick={openFilters}>
-          Filtrai {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
-        </button>
+      </div>
+
+      <div className="quick-filters-bar">
+        <div className="quick-filter-group">
+          <span>Emocija</span>
+          <details className="multi-select-dropdown quick-emotion-dropdown">
+            <summary>{quickEmotionLabel}</summary>
+            <div className="checkbox-dropdown multi-select-panel">
+              <div className="emotion-categories-layout">
+                <div className="emotion-categories-list">
+                  {EMOTION_CATEGORIES.map((category) => (
+                    <button
+                      key={category.key}
+                      type="button"
+                      className={`emotion-category-btn ${hoveredEmotionCategory === category.key ? "active" : ""}`}
+                      onMouseEnter={() => setHoveredEmotionCategory(category.key)}
+                      onFocus={() => setHoveredEmotionCategory(category.key)}
+                    >
+                      <span>{category.label}</span>
+                      <span>&gt;</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="checkbox-dropdown emotion-options-panel quick-emotion-options-panel">
+                  {getCategoryEmotions(hoveredEmotionCategory).map((emotion) => (
+                    <label key={emotion.id} className="checkbox-option">
+                      <input
+                        type="checkbox"
+                        checked={appliedFilters.emotionIds.includes(emotion.id)}
+                        onChange={() => handleQuickEmotionToggle(emotion.id)}
+                      />
+                      <span>{emotion.name} {emotion.emoji}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </details>
+          {emotionInfo && <p className="filter-info">{emotionInfo}</p>}
+        </div>
+
+        <div className="quick-filter-group">
+          <span>Mikrorajonas</span>
+          <details className="multi-select-dropdown quick-district-dropdown">
+            <summary>{quickDistrictLabel}</summary>
+            <div className="checkbox-dropdown multi-select-panel">
+              {districtOptions.map((district) => (
+                <label key={district.value} className="checkbox-option">
+                  <input
+                    type="checkbox"
+                    checked={appliedFilters.districts.includes(district.value)}
+                    onChange={() =>
+                      applyQuickFilterChanges({
+                        districts: toggleFilterValue(appliedFilters.districts, district.value)
+                      })
+                    }
+                  />
+                  <span>{district.label}</span>
+                </label>
+              ))}
+            </div>
+          </details>
+        </div>
+
+        <label className="quick-filter-group">
+          <span>Data ir laikas</span>
+          <input
+            type="datetime-local"
+            value={appliedFilters.startFrom}
+            onChange={(e) => applyQuickFilterChanges({ startFrom: e.target.value })}
+          />
+        </label>
+
+        <div className="quick-filter-actions">
+          <span>Visi filtrai</span>
+          <button className="filters-btn quick-filters-open-btn" type="button" onClick={openFilters}>
+            Filtrai {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
+          </button>
+        </div>
       </div>
 
       {activeFilterCount > 0 && (
@@ -599,7 +737,6 @@ export default function EventsPage() {
                 tabIndex={0}
               >
                 <div className="event-card-header">
-                  <h3 className="event-title">{event.name}</h3>
                   <button
                     type="button"
                     className={`favorite-heart ${event.isFavorite ? "active" : ""}`}
@@ -611,12 +748,21 @@ export default function EventsPage() {
                   >
                     {event.isFavorite ? "♥" : "♡"}
                   </button>
-                  <span className="event-emotion">
-                    {event.emotionEmoji} {event.emotionName}
-                  </span>
+                  {event.imageUrl && (
+                    <img
+                      src={getImageSrc(event.imageUrl)}
+                      alt={event.name}
+                      className="event-image"
+                    />
+                  )}
                 </div>
 
                 <div className="event-card-body">
+                  <h3 className="event-title">{event.name}</h3>
+                  <span className="event-emotion">
+                    {event.emotionEmoji} {event.emotionName}
+                  </span>
+
                   <div className="event-info">
                     <span className="label">Laikas:</span>
                     <span className="value">{formatDateTime(event.startTime)}</span>
@@ -786,18 +932,27 @@ export default function EventsPage() {
             </section>
 
             <section className="filter-group">
-              <label>Rajonas</label>
-              <select
-                value={pendingFilters.district}
-                onChange={(e) => setPendingFilters((prev) => ({ ...prev, district: e.target.value }))}
-              >
-                <option value="">Pasirinkti</option>
-                {filterOptions.districts.map((district) => (
-                  <option key={district} value={district}>
-                    {district}
-                  </option>
-                ))}
-              </select>
+              <label>Mikrorajonas</label>
+              <details className="multi-select-dropdown">
+                <summary>{pendingDistrictLabel}</summary>
+                <div className="checkbox-dropdown multi-select-panel">
+                  {districtOptions.map((district) => (
+                    <label key={district.value} className="checkbox-option">
+                      <input
+                        type="checkbox"
+                        checked={pendingFilters.districts.includes(district.value)}
+                        onChange={() =>
+                          setPendingFilters((prev) => ({
+                            ...prev,
+                            districts: toggleFilterValue(prev.districts, district.value)
+                          }))
+                        }
+                      />
+                      <span>{district.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </details>
             </section>
 
             <section className="filter-group">
@@ -850,15 +1005,26 @@ export default function EventsPage() {
 
             <section className="filter-group">
               <label>Amžiaus cenzas</label>
-              <select
-                value={pendingFilters.ageLimit}
-                onChange={(e) => setPendingFilters((prev) => ({ ...prev, ageLimit: e.target.value }))}
-              >
-                <option value="">Pasirinkti</option>
-                {AGE_LIMIT_OPTIONS.map((option) => (
-                  <option key={option} value={option}>{option}</option>
-                ))}
-              </select>
+              <details className="multi-select-dropdown">
+                <summary>{pendingAgeLimitLabel}</summary>
+                <div className="checkbox-dropdown multi-select-panel">
+                  {ageLimitFilterOptions.map((option) => (
+                    <label key={option.value} className="checkbox-option">
+                      <input
+                        type="checkbox"
+                        checked={pendingFilters.ageLimits.includes(option.value)}
+                        onChange={() =>
+                          setPendingFilters((prev) => ({
+                            ...prev,
+                            ageLimits: toggleFilterValue(prev.ageLimits, option.value)
+                          }))
+                        }
+                      />
+                      <span>{option.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </details>
             </section>
 
             <section className="filter-group">
