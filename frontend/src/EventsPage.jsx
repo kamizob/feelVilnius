@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 
 const API_BASE = "/api/events";
-const DURATION_OPTIONS = ["iki 1", "1–3", "3+"];
+const DURATION_OPTIONS = ["iki 1", "1-3", "3+"];
 const ENVIRONMENT_OPTIONS = ["laukas", "vidus", "mišriai"];
 const AGE_LIMIT_OPTIONS = ["vaikams", "paaugliams", "suaugusiems"];
 const PEOPLE_COUNT_OPTIONS = ["vienas", "dviese", "3-5 žmonių", "5 ir daugiau žmonių"];

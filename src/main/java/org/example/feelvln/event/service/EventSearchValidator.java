@@ -27,7 +27,7 @@ public class EventSearchValidator {
     );
 
     private static final Set<String> ALLOWED_DURATIONS = Set.of(
-            "iki 1", "1–3", "3+"
+            "iki 1", "1-3", "3+"
     );
 
     private static final Set<String> ALLOWED_ENVIRONMENTS = Set.of(
