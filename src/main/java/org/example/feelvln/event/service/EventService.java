@@ -46,7 +46,7 @@ public class EventService {
 
     public EventFavoriteResponse toggleFavorite(int eventId, Integer userId) {
         if (userId == null) {
-            throw new RuntimeException("Prisijunkite, kad galetumete pazymeti veikla kaip patikusia");
+            throw new RuntimeException("Prisijunkite, kad galėtumėte pažymėti veiklą kaip patikusią");
         }
 
         EventDetailsResponse details = eventDAO.getEventDetailsById(eventId);
@@ -57,11 +57,11 @@ public class EventService {
         boolean currentlyFavorite = eventDAO.isFavorite(eventId, userId);
         if (currentlyFavorite) {
             eventDAO.removeFavorite(eventId, userId);
-            return new EventFavoriteResponse(false, "Veikla pasalinta is patikusiu");
+            return new EventFavoriteResponse(false, "Veikla pašalinta iš patikusių");
         }
 
         eventDAO.addFavorite(eventId, userId);
-        return new EventFavoriteResponse(true, "Veikla pazymeta kaip patikusi");
+        return new EventFavoriteResponse(true, "Veikla pažymėta kaip patikusi");
     }
 
     public EventFilterOptionsResponse getFilterOptions() {
@@ -79,7 +79,7 @@ public class EventService {
     public EventDetailsResponse getDetails(int eventId, String ipAddress) {
         EventDetailsResponse details = eventDAO.getEventDetailsById(eventId);
         if (details == null) {
-            throw new RuntimeException("Veikla nerasta");
+            throw new RuntimeException("Nėra veiklų pagal pasirinktus filtrus");
         }
 
         Boolean currentRating = eventDAO.getRatingByIp(eventId, ipAddress);
@@ -105,7 +105,7 @@ public class EventService {
 
     public EventRatingResponse rateEvent(int eventId, EventRatingRequest request, String ipAddress) {
         if (request == null || request.isPositive() == null) {
-            throw new RuntimeException("Netinkamas ivertinimas");
+            throw new RuntimeException("Netinkamas įvertinimas");
         }
 
         EventDetailsResponse details = eventDAO.getEventDetailsById(eventId);
@@ -114,7 +114,7 @@ public class EventService {
         }
 
         eventDAO.upsertRatingByIp(eventId, ipAddress, request.isPositive());
-        return new EventRatingResponse(request.isPositive(), "Aciu uz ivertinima");
+        return new EventRatingResponse(request.isPositive(), "Ačiū už įvertinimą");
     }
 
     public PagedResponse<EventResponse> getFavorites(Integer userId, int page, int size) {

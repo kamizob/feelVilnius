@@ -153,9 +153,9 @@ function ProfilePage() {
         ...prev,
         userRating: data.isPositive
       }));
-      setRatingFeedback(data.message || "Aciu uz ivertinima");
+      setRatingFeedback(data.message || "Ačiū už įvertinimą");
     } catch (err) {
-      setRatingFeedback(err.message || "Ivyko klaida vertinant");
+      setRatingFeedback(err.message || "Iškilo klaida vertinant");
     } finally {
       setRatingLoading(false);
     }
@@ -343,6 +343,7 @@ function ProfilePage() {
                 <div><strong>Kaina:</strong> {selectedEventDetails.isPaid ? "Mokama" : "Nemokama"}</div>
                 <div><strong>Emocija:</strong> {selectedEventDetails.emotionName ? `${selectedEventDetails.emotionName} ${selectedEventDetails.emotionEmoji || ""}` : "Nenurodyta"}</div>
                 <div><strong>Žmonių kiekis:</strong> {selectedEventDetails.peopleCount || "Nenurodyta"}</div>
+                <div><strong>Amžiaus cenzas:</strong> {selectedEventDetails.ageLimit || "Nenurodyta"}</div>
                 <div><strong>Aplinka:</strong> {selectedEventDetails.environment || "Nenurodyta"}</div>
               </div>
             </div>

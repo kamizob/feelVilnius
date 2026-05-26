@@ -468,7 +468,7 @@ function App() {
         <div className="modal verification-modal" role="dialog" aria-modal="true">
           <h2>El. pašto patvirtinimas</h2>
           <p className="info-box verification-box">
-            Issiunteme laiska i jusu Gmail. Atidarykite laiska ir patvirtinkite paskyra per verifikacijos nuoroda.
+            Išsiuntėme laišką el. paštu. Patvirtinkite paskyrą per verifikacijos nuorodą.
           </p>
           <div className="verification-actions">
             <button 

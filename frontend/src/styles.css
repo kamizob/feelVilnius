@@ -715,7 +715,7 @@ body {
 }
 
 .favorite-heart.active {
-  color: var(--accent);
+  color: #910000;
 }
 
 .favorite-heart:hover {
@@ -1021,12 +1021,23 @@ body {
   font-weight: 600;
 }
 
+.filter-group.active label {
+  color: var(--accent);
+}
+
 .filter-group select,
 .filter-group input {
   border: 1px solid var(--border);
   border-radius: 8px;
   font: inherit;
   padding: 0.62rem 0.7rem;
+}
+
+.filter-group.active select,
+.filter-group.active input,
+.filter-group.active .multi-select-dropdown summary {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(145, 0, 0, 0.1);
 }
 
 .checkbox-dropdown {

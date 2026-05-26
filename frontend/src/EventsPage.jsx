@@ -276,9 +276,9 @@ export default function EventsPage() {
         ...prev,
         userRating: data.isPositive
       }));
-      setRatingFeedback(data.message || "Aciu uz ivertinima");
+      setRatingFeedback(data.message || "Ačiū už įvertinimą");
     } catch (err) {
-      setRatingFeedback(err.message || "Ivyko klaida vertinant");
+      setRatingFeedback(err.message || "Iškilo klaida vertinant");
     } finally {
       setRatingLoading(false);
     }
@@ -852,6 +852,7 @@ export default function EventsPage() {
                   <div><strong>Kaina:</strong> {getPriceLabel(selectedEventDetails.isPaid)}</div>
                   <div><strong>Emocija:</strong> {selectedEventDetails.emotionName ? `${selectedEventDetails.emotionName} ${selectedEventDetails.emotionEmoji || ""}` : "Nenurodyta"}</div>
                   <div><strong>Žmonių kiekis:</strong> {selectedEventDetails.peopleCount || "Nenurodyta"}</div>
+                  <div><strong>Amžiaus cenzas:</strong> {selectedEventDetails.ageLimit || "Nenurodyta"}</div>
                   <div><strong>Aplinka:</strong> {selectedEventDetails.environment || "Nenurodyta"}</div>
                 </div>
               </div>
@@ -898,7 +899,7 @@ export default function EventsPage() {
           </div>
 
           <div className="filters-body">
-            <section className="filter-group emotion-group">
+            <section className={`filter-group emotion-group ${pendingFilters.emotionIds.length > 0 ? 'active' : ''}`}>
               <label>Emocijos</label>
               <div className="emotion-categories-layout">
                 <div className="emotion-categories-list">
@@ -931,7 +932,7 @@ export default function EventsPage() {
               {emotionInfo && <p className="filter-info">{emotionInfo}</p>}
             </section>
 
-            <section className="filter-group">
+            <section className={`filter-group ${pendingFilters.districts.length > 0 ? 'active' : ''}`}>
               <label>Mikrorajonas</label>
               <details className="multi-select-dropdown">
                 <summary>{pendingDistrictLabel}</summary>
@@ -955,7 +956,7 @@ export default function EventsPage() {
               </details>
             </section>
 
-            <section className="filter-group">
+            <section className={`filter-group ${pendingFilters.startFrom ? 'active' : ''}`}>
               <label>Data ir laikas</label>
               <input
                 type="datetime-local"
@@ -964,7 +965,7 @@ export default function EventsPage() {
               />
             </section>
 
-            <section className="filter-group">
+            <section className={`filter-group ${pendingFilters.duration ? 'active' : ''}`}>
               <label>Trukmė</label>
               <select
                 value={pendingFilters.duration}
@@ -977,7 +978,7 @@ export default function EventsPage() {
               </select>
             </section>
 
-            <section className="filter-group">
+            <section className={`filter-group ${pendingFilters.environment ? 'active' : ''}`}>
               <label>Aplinka</label>
               <select
                 value={pendingFilters.environment}
@@ -990,7 +991,7 @@ export default function EventsPage() {
               </select>
             </section>
 
-            <section className="filter-group">
+            <section className={`filter-group ${pendingFilters.peopleCount ? 'active' : ''}`}>
               <label>Žmonių kiekis</label>
               <select
                 value={pendingFilters.peopleCount}
@@ -1003,7 +1004,7 @@ export default function EventsPage() {
               </select>
             </section>
 
-            <section className="filter-group">
+            <section className={`filter-group ${pendingFilters.ageLimits.length > 0 ? 'active' : ''}`}>
               <label>Amžiaus cenzas</label>
               <details className="multi-select-dropdown">
                 <summary>{pendingAgeLimitLabel}</summary>
@@ -1027,7 +1028,7 @@ export default function EventsPage() {
               </details>
             </section>
 
-            <section className="filter-group">
+            <section className={`filter-group ${pendingFilters.price ? 'active' : ''}`}>
               <label>Kaina</label>
               <select
                 value={pendingFilters.price}
